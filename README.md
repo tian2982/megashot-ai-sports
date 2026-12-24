@@ -1,66 +1,90 @@
 # MEGASHOT AI Sports
 
-MEGASHOT AI 体育直播与制作平台的研发仓库。项目采用**先跑通基础平台，再逐步接入真实摄像机、AI 跟踪与 vMix**的路线。
+MEGASHOT AI 体育直播与制作平台研发仓库。采用**先跑通基础平台，再逐步接入真实摄像机、AI 跟踪与 vMix**的路线。
 
-## 当前阶段：基础骨架
+## 当前版本：Phase 1 视频源管理
 
-- Web 控制台：展示系统状态、视频源接入状态与后续功能入口。
-- Python API：提供健康检查与基础系统信息接口。
-- 视频接入规划：预留 RTSP、RTMP、NDI 等接入适配层；当前版本不声称已实现真实拉流。
-- 制作联动规划：后续接入 vMix、自动导播、字幕和回放控制。
+- Web 控制台：摄像机视频源添加、列表、删除与连接检测。
+- Python API：FastAPI 接口与健康检查。
+- 数据保存：SQLite 本地数据库，默认位于 `data/megashot.db`。
+- 视频协议：支持登记 RTSP、RTSPS、RTMP、RTMPS 地址。
+- 连接检测：调用系统 FFmpeg 的 `ffprobe` 检查媒体流；未安装时会明确提示。
+- 凭据保护：API 列表只返回脱敏地址，不回显用户名、密码、流密钥或 URL 查询参数。
 
-## 技术路线
+## Windows 10 启动
 
-| 层级 | 当前/计划技术 |
-|---|---|
-| Web 控制台 | HTML、CSS、原生 JavaScript（免前端构建） |
-| API 服务 | Python 3.10+、FastAPI、Uvicorn |
-| 视频接入 | RTSP / RTMP / NDI 适配器（分阶段实现） |
-| AI 能力 | 目标检测、运动员跟踪、镜头决策（后续接入） |
-| 制作联动 | vMix API、字幕、回放（后续接入） |
+### 1. 安装依赖
 
-## Windows 10 快速启动
-
-1. 安装 Python 3.10 或更高版本。
-2. 在仓库根目录打开 CMD：
+安装 Python 3.10+，在仓库根目录打开 CMD：
 
 ```bat
 py -m venv .venv
 .venv\Scripts\activate
 py -m pip install -r requirements.txt
-uvicorn backend.app.main:app --reload
 ```
 
-3. 浏览器访问：
-   - 控制台：打开 `frontend/index.html`
-   - API 文档：http://127.0.0.1:8000/docs
-   - 健康检查：http://127.0.0.1:8000/api/v1/health
+### 2. 安装 FFmpeg（用于真实连接检测）
+
+确保 `ffprobe.exe` 已加入 Windows PATH。在 CMD 执行：
+
+```bat
+ffprobe -version
+```
+
+如果提示不是内部或外部命令，说明尚未安装或未配置 PATH。没有 ffprobe 时，平台仍可添加和管理视频源，但不能进行真实流检测。
+
+### 3. 启动 API
+
+```bat
+uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+### 4. 打开控制台
+
+双击打开 `frontend/index.html`。也可以访问 API 文档：
+
+- API 文档：http://127.0.0.1:8000/docs
+- 健康检查：http://127.0.0.1:8000/api/v1/health
+- 视频源列表：http://127.0.0.1:8000/api/v1/sources
+
+## 添加摄像机
+
+1. 在控制台填写名称。
+2. 选择 RTSP 或 RTMP 等协议。
+3. 填入完整视频流地址。
+4. 点击“添加视频源”。
+5. 点击“检测连接”，查看是否检测到媒体流。
+
+示例地址仅供格式参考，请替换成实际摄像机或服务器地址：
+
+- RTSP：`rtsp://192.168.1.100:554/stream1`
+- RTMP：`rtmp://192.168.1.20/live/camera01`
+
+**不要把真实摄像机账号、密码、流密钥提交到公开 GitHub 仓库。** 数据库默认保存在本机并已加入 Git 忽略规则。
 
 ## 目录结构
 
 ```text
 backend/
   app/
-    api/          # HTTP API 路由
-    core/         # 配置与基础设施
-    main.py       # FastAPI 入口
+    api/
+      health.py
+      sources.py
+    core/
+      database.py
+    main.py
 frontend/
-  index.html      # 控制台页面
+  index.html
   assets/
     app.css
     app.js
 docs/
-  ROADMAP.md      # 研发路线与阶段边界
+  ROADMAP.md
 requirements.txt
 ```
 
-## 开发原则
+## 当前边界与下一步
 
-- 优先支持 Windows 10，尽量减少本地依赖。
-- 每个阶段保持可运行，不把规划中的功能描述为已实现。
-- 摄像机协议、AI 算法和 vMix 控制分别解耦，避免绑定单一设备。
-- 不要把摄像机密码、服务器密钥或其他凭据提交到公开仓库；使用环境变量。
+本阶段实现视频源登记、SQLite 持久化、删除和基于 ffprobe 的手动连通性检测。暂不包含持续后台巡检、自动重连、视频预览、AI 推理、NDI 接收或 vMix 控制。
 
-## 当前状态
-
-本仓库目前是可启动的基础骨架，不包含真实视频解码、AI 推理或 vMix 控制实现。
+下一阶段建议：增加定时健康巡检、状态变化记录、延迟/码率监测和视频预览。
