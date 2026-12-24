@@ -9,24 +9,22 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#"><span class="brand-mark">M</span><span>MEGASHOT <small>AI SPORTS</small></span></a>
-    <span class="environment">研发预览版 · Phase 1</span>
+    <span class="environment">研发预览版 · Phase 2</span>
   </header>
   <main class="container">
     <section class="hero">
-      <div><p class="eyebrow">INTELLIGENT SPORTS PRODUCTION</p><h1>AI 体育直播控制中心</h1><p class="subtitle">从摄像机接入开始，逐步构建 MEGASHOT AI 体育制作平台。</p></div>
+      <div><p class="eyebrow">INTELLIGENT SPORTS PRODUCTION</p><h1>AI 体育直播控制中心</h1><p class="subtitle">统一管理 MEGASHOT 摄像机、视频流与赛事制作链路。</p></div>
       <div class="hero-status"><span class="pulse"></span><span id="api-status">正在检查 API…</span></div>
     </section>
-
     <section class="metrics">
       <article class="metric"><span>▣</span><p>已登记视频源</p><strong id="source-total">—</strong><small>RTSP / RTMP</small></article>
-      <article class="metric"><span>●</span><p>在线视频源</p><strong id="source-online">—</strong><small>最近一次检测结果</small></article>
-      <article class="metric"><span>◎</span><p>AI 跟踪</p><strong>待开发</strong><small>运动员检测与跟踪</small></article>
-      <article class="metric"><span>↻</span><p>制作与回放</p><strong>规划中</strong><small>vMix 联动与慢动作</small></article>
+      <article class="metric"><span>●</span><p>当前在线</p><strong id="source-online">—</strong><small>最近一次巡检结果</small></article>
+      <article class="metric"><span>↻</span><p>自动巡检</p><strong>运行中</strong><small>默认每 60 秒 · 并发上限 4</small></article>
+      <article class="metric"><span>◎</span><p>AI 跟踪 / vMix</p><strong>待开发</strong><small>后续模块</small></article>
     </section>
-
     <section class="panel source-panel">
       <div class="panel-heading">
-        <div><p class="eyebrow">VIDEO INPUTS</p><h2>摄像机 / 视频源管理</h2><p class="panel-desc">添加 RTSP 或 RTMP 地址，保存后可手动检测连通性。</p></div>
+        <div><p class="eyebrow">VIDEO INPUTS</p><h2>摄像机 / 视频源管理</h2><p class="panel-desc">后台自动巡检已启用的视频源，也可手动立即检测并查看历史。</p></div>
         <button class="button secondary" id="refresh-btn" type="button">刷新列表</button>
       </div>
       <form id="source-form" class="source-form">
@@ -35,7 +33,7 @@
         <label class="url-field">视频流地址<input id="source-url" name="url" placeholder="rtsp://摄像机IP:554/stream 或 rtmp://服务器/live/流名" required></label>
         <button class="button primary" type="submit" id="save-btn">添加视频源</button>
       </form>
-      <p class="security-note">安全提示：视频流账号、密码和鉴权参数只保存在运行本机的 SQLite 数据库中；列表不会回显凭据。请勿把真实地址或密码提交到公开仓库。</p>
+      <p class="security-note">安全提示：视频流账号、密码和鉴权参数保存在本机 SQLite 数据库；API 列表不会回显凭据。请勿将真实流地址提交到公开仓库。</p>
       <div id="notice" class="notice" role="status"></div>
       <div class="table-wrap">
         <table>
@@ -44,13 +42,12 @@
         </table>
       </div>
     </section>
-
     <section class="panel roadmap-panel">
-      <div class="panel-heading"><div><p class="eyebrow">NEXT MODULES</p><h2>后续平台模块</h2></div><span class="tag">IN DEVELOPMENT</span></div>
+      <div class="panel-heading"><div><p class="eyebrow">NEXT MODULES</p><h2>平台研发路线</h2></div><span class="tag">PHASE 2</span></div>
       <div class="module-list">
-        <div><span class="num">02</span><div><b>AI 运动员跟踪</b><p>目标检测、轨迹维护与跟踪质量评估。</p></div><span class="state">待开发</span></div>
-        <div><span class="num">03</span><div><b>自动导播</b><p>根据运动状态和镜头规则生成切换建议。</p></div><span class="state">待开发</span></div>
-        <div><span class="num">04</span><div><b>制作与回放联动</b><p>vMix 控制、字幕、回放与远程协作接口。</p></div><span class="state">规划中</span></div>
+        <div><span class="num">02</span><div><b>视频源稳定性监控</b><p>定时巡检、在线状态、检测历史与并发保护。</p></div><span class="state">本阶段</span></div>
+        <div><span class="num">03</span><div><b>浏览器视频预览</b><p>评估 WebRTC / HLS 网关；浏览器不能原生播放 RTSP/RTMP。</p></div><span class="state">下一步</span></div>
+        <div><span class="num">04</span><div><b>AI 跟踪与自动导播</b><p>运动员检测、跟踪决策与人工接管。</p></div><span class="state">规划中</span></div>
       </div>
     </section>
     <footer>MEGASHOT AI Sports · R&amp;D Foundation</footer>
