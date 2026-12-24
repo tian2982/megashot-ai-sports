@@ -52,6 +52,7 @@ def start_preview(source_id: str) -> dict:
         "-preset", "ultrafast", "-tune", "zerolatency",
         "-pix_fmt", "yuv420p", "-g", "50", "-sc_threshold", "0",
         "-f", "hls", "-hls_time", "2", "-hls_list_size", "5",
+        "-hls_base_url", f"/api/v1/sources/{source_id}/preview/",
         "-hls_flags", "delete_segments+append_list+omit_endlist",
         "-hls_segment_filename", segment_pattern, str(playlist),
     ]
