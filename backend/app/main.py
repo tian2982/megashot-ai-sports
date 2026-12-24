@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.health import router as health_router
 from backend.app.api.sources import router as sources_router
@@ -30,7 +33,12 @@ app.include_router(sources_router, prefix="/api/v1")
 async def root() -> dict[str, str]:
     return {
         "name": "MEGASHOT AI Sports",
+        "dashboard": "/dashboard/",
         "api_docs": "/docs",
         "health": "/api/v1/health",
         "video_sources": "/api/v1/sources",
     }
+
+
+frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
+app.mount("/dashboard", StaticFiles(directory=frontend_dir, html=True), name="dashboard")
