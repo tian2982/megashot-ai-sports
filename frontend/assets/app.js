@@ -1,4 +1,4 @@
-const API_BASE = "http://127.0.0.1:8000/api/v1";
+const API_BASE = "/api/v1";
 const apiStatus = document.getElementById("api-status");
 const rows = document.getElementById("source-rows");
 const notice = document.getElementById("notice");
