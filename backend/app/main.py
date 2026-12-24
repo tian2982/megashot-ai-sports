@@ -1,3 +1,5 @@
+import asyncio
+import os
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -5,18 +7,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.health import router as health_router
+from backend.app.api.sources import probe_source
 from backend.app.api.sources import router as sources_router
-from backend.app.core.database import init_db
+from backend.app.core.database import get_connection, init_db
 
 init_db()
 
 app = FastAPI(
     title="MEGASHOT AI Sports API",
     description="MEGASHOT AI 体育直播与制作平台 API",
-    version="0.2.0",
+    version="0.3.0",
 )
 
-# Local development only. Restrict origins before public deployment.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -29,6 +31,55 @@ app.include_router(health_router, prefix="/api/v1")
 app.include_router(sources_router, prefix="/api/v1")
 
 
+async def health_monitor() -> None:
+    """Probe enabled sources periodically, with a strict concurrency limit."""
+    interval = max(15, int(os.getenv("MEGASHOT_MONITOR_INTERVAL", "60")))
+    semaphore = asyncio.Semaphore(4)
+
+    async def check_one(source_id: str) -> None:
+        async with semaphore:
+            try:
+                await asyncio.to_thread(probe_source, source_id)
+            except Exception:
+                # A source may be deleted while a scheduled check is waiting.
+                pass
+
+    while True:
+        with get_connection() as connection:
+            rows = connection.execute(
+                "SELECT id FROM video_sources WHERE enabled=1"
+            ).fetchall()
+        if rows:
+            await asyncio.gather(*(check_one(row["id"]) for row in rows))
+        await asyncio.sleep(interval)
+
+
+@app.on_event("startup")
+async def start_health_monitor() -> None:
+    app.state.health_monitor_task = asyncio.create_task(health_monitor())
+
+
+@app.on_event("shutdown")
+async def stop_health_monitor() -> None:
+    task = getattr(app.state, "health_monitor_task", None)
+    if task:
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+
+@app.get("/api/v1/monitor", tags=["system"])
+def monitor_status() -> dict:
+    return {
+        "enabled": True,
+        "interval_seconds": max(15, int(os.getenv("MEGASHOT_MONITOR_INTERVAL", "60"))),
+        "max_concurrency": 4,
+        "note": "仅巡检已启用视频源；检测依赖本机 ffprobe。",
+    }
+
+
 @app.get("/", tags=["system"])
 async def root() -> dict[str, str]:
     return {
@@ -37,6 +88,7 @@ async def root() -> dict[str, str]:
         "api_docs": "/docs",
         "health": "/api/v1/health",
         "video_sources": "/api/v1/sources",
+        "monitor": "/api/v1/monitor",
     }
 
 
