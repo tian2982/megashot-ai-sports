@@ -4,6 +4,12 @@ const rows = document.getElementById("source-rows");
 const notice = document.getElementById("notice");
 const form = document.getElementById("source-form");
 const saveButton = document.getElementById("save-btn");
+const previewPanel = document.getElementById("preview-panel");
+const previewVideo = document.getElementById("preview-video");
+const previewStatus = document.getElementById("preview-status");
+const videoPlaceholder = document.getElementById("video-placeholder");
+let activePreviewId = null;
+let hlsPlayer = null;
 
 function showNotice(message, isError = false) {
   notice.textContent = message;
@@ -42,7 +48,6 @@ function renderSources(items) {
   for (const source of items) {
     const tr = document.createElement("tr");
     tr.append(makeCell(source.name), makeCell(source.protocol.toUpperCase()), makeCell(source.url));
-
     const statusCell = document.createElement("td");
     const pill = document.createElement("span");
     pill.className = "status-pill " + source.status;
@@ -54,6 +59,10 @@ function renderSources(items) {
     const actions = document.createElement("td");
     const actionWrap = document.createElement("div");
     actionWrap.className = "row-actions";
+    const previewButton = document.createElement("button");
+    previewButton.className = "mini-button preview-button";
+    previewButton.textContent = "画面监看";
+    previewButton.addEventListener("click", () => startPreview(source.id, source.name, previewButton));
     const probeButton = document.createElement("button");
     probeButton.className = "mini-button";
     probeButton.textContent = "立即检测";
@@ -66,11 +75,88 @@ function renderSources(items) {
     deleteButton.className = "mini-button danger";
     deleteButton.textContent = "删除";
     deleteButton.addEventListener("click", () => deleteSource(source.id, source.name));
-    actionWrap.append(probeButton, historyButton, deleteButton);
+    actionWrap.append(previewButton, probeButton, historyButton, deleteButton);
     actions.append(actionWrap);
     tr.append(actions);
     rows.append(tr);
   }
+}
+
+async function loadHlsLibrary() {
+  if (window.Hls) return;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js";
+    script.onload = resolve;
+    script.onerror = () => reject(new Error("HLS 播放组件加载失败。请检查浏览器网络后刷新页面。"));
+    document.head.append(script);
+  });
+}
+
+async function startPreview(id, name, button) {
+  button.disabled = true;
+  button.textContent = "启动中…";
+  await stopPreview(false);
+  previewPanel.hidden = false;
+  document.getElementById("preview-title").textContent = name + " · 画面监看";
+  previewStatus.textContent = "正在调用本机 FFmpeg 拉流并生成网页预览…";
+  videoPlaceholder.hidden = false;
+  videoPlaceholder.textContent = "正在等待视频画面…";
+  previewPanel.scrollIntoView({ behavior: "smooth", block: "center" });
+  try {
+    const response = await fetch(API_BASE + "/sources/" + encodeURIComponent(id) + "/preview/start", { method: "POST" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || "启动预览失败");
+    activePreviewId = id;
+    const playlistUrl = API_BASE + "/sources/" + encodeURIComponent(id) + "/preview/playlist";
+    await loadHlsLibrary();
+    if (previewVideo.canPlayType("application/vnd.apple.mpegurl")) {
+      previewVideo.src = playlistUrl;
+    } else if (window.Hls && window.Hls.isSupported()) {
+      hlsPlayer = new window.Hls({ lowLatencyMode: false, backBufferLength: 30 });
+      hlsPlayer.loadSource(playlistUrl);
+      hlsPlayer.attachMedia(previewVideo);
+      hlsPlayer.on(window.Hls.Events.MANIFEST_PARSED, () => previewVideo.play().catch(() => {}));
+      hlsPlayer.on(window.Hls.Events.ERROR, (_event, info) => {
+        if (info.fatal) previewStatus.textContent = "视频播放异常：" + info.details;
+      });
+    } else {
+      throw new Error("当前浏览器不支持 HLS 播放。");
+    }
+    previewVideo.onplaying = () => {
+      videoPlaceholder.hidden = true;
+      previewStatus.textContent = "正在播放 · HLS 预览（数秒延迟）";
+    };
+    previewVideo.onerror = () => {
+      previewStatus.textContent = "视频加载失败，请检查 FFmpeg 输出及摄像机流。";
+    };
+    previewStatus.textContent = data.message || "预览流已启动，正在加载画面…";
+  } catch (error) {
+    previewStatus.textContent = error.message || "启动预览失败";
+    videoPlaceholder.textContent = error.message || "启动预览失败";
+    showNotice(error.message || "启动预览失败", true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "画面监看";
+  }
+}
+
+async function stopPreview(hidePanel = true) {
+  const oldId = activePreviewId;
+  activePreviewId = null;
+  if (hlsPlayer) {
+    hlsPlayer.destroy();
+    hlsPlayer = null;
+  }
+  previewVideo.pause();
+  previewVideo.removeAttribute("src");
+  previewVideo.load();
+  if (oldId) {
+    try {
+      await fetch(API_BASE + "/sources/" + encodeURIComponent(oldId) + "/preview/stop", { method: "POST" });
+    } catch {}
+  }
+  if (hidePanel) previewPanel.hidden = true;
 }
 
 async function loadSources() {
@@ -79,14 +165,14 @@ async function loadSources() {
     if (!response.ok) throw new Error("API 请求失败");
     const data = await response.json();
     renderSources(data.items || []);
-    apiStatus.textContent = "API 已连接 · v0.3.0 · 自动巡检运行中";
+    apiStatus.textContent = "API 已连接 · v0.4.0 · 自动巡检运行中";
     document.querySelector(".pulse").style.background = "#53d6c5";
   } catch {
     apiStatus.textContent = "API 未连接 · 请启动后端服务";
     document.querySelector(".pulse").style.background = "#e4b85d";
     rows.replaceChildren();
     const tr = document.createElement("tr");
-    const td = makeCell("无法连接 API。请先按 README 启动 FastAPI 服务。", "empty");
+    const td = makeCell("无法连接 API。请先启动 FastAPI 服务。", "empty");
     td.colSpan = 6;
     tr.append(td);
     rows.append(tr);
@@ -168,6 +254,7 @@ async function showHistory(id, name) {
 
 async function deleteSource(id, name) {
   if (!window.confirm("确定删除视频源“" + name + "”吗？")) return;
+  if (activePreviewId === id) await stopPreview();
   try {
     const response = await fetch(API_BASE + "/sources/" + encodeURIComponent(id), { method: "DELETE" });
     const data = await response.json();
@@ -180,5 +267,6 @@ async function deleteSource(id, name) {
 }
 
 document.getElementById("refresh-btn").addEventListener("click", loadSources);
+document.getElementById("close-preview").addEventListener("click", () => stopPreview());
 loadSources();
 setInterval(loadSources, 15000);
