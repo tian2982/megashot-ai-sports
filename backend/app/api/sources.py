@@ -18,10 +18,15 @@ def utc_now() -> str:
 
 
 def validate_source_url(value: str) -> str:
-    parsed = urlsplit(value.strip())
+    try:
+        parsed = urlsplit(value.strip())
+        hostname = parsed.hostname
+        parsed.port  # Validate that an explicitly supplied port is numeric and in range.
+    except ValueError as exc:
+        raise ValueError("视频源地址格式不正确") from exc
     if parsed.scheme.lower() not in {"rtsp", "rtsps", "rtmp", "rtmps"}:
         raise ValueError("仅支持 RTSP、RTSPS、RTMP、RTMPS 地址")
-    if not parsed.hostname:
+    if not hostname:
         raise ValueError("视频源地址必须包含主机名或 IP")
     if any(char.isspace() for char in value):
         raise ValueError("视频源地址不能包含空格")
