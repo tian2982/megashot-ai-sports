@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from urllib.parse import urlsplit, urlunsplit
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel, Field, field_validator
 
 from backend.app.core.database import get_connection
@@ -21,7 +21,7 @@ def validate_source_url(value: str) -> str:
     try:
         parsed = urlsplit(value.strip())
         hostname = parsed.hostname
-        parsed.port  # Validate that an explicitly supplied port is numeric and in range.
+        parsed.port
     except ValueError as exc:
         raise ValueError("视频源地址格式不正确") from exc
     if parsed.scheme.lower() not in {"rtsp", "rtsps", "rtmp", "rtmps"}:
@@ -34,27 +34,21 @@ def validate_source_url(value: str) -> str:
 
 
 def public_url(value: str) -> str:
-    """Return a display-safe URL; never expose credentials, stream keys or query tokens."""
+    """Never expose credentials, stream keys or query tokens."""
     parsed = urlsplit(value)
     host = parsed.hostname or ""
     if parsed.port:
         host = f"{host}:{parsed.port}"
-    path = "/…" if parsed.path else ""
-    suffix = "?…" if parsed.query else ""
-    return urlunsplit((parsed.scheme, host, path, suffix, ""))
+    return urlunsplit((parsed.scheme, host, "/…" if parsed.path else "",
+                       "?…" if parsed.query else "", ""))
 
 
 def serialize(row) -> dict:
     return {
-        "id": row["id"],
-        "name": row["name"],
-        "protocol": row["protocol"],
-        "url": public_url(row["url"]),
-        "enabled": bool(row["enabled"]),
-        "status": row["status"],
-        "last_checked": row["last_checked"],
-        "last_error": row["last_error"],
-        "created_at": row["created_at"],
+        "id": row["id"], "name": row["name"], "protocol": row["protocol"],
+        "url": public_url(row["url"]), "enabled": bool(row["enabled"]),
+        "status": row["status"], "last_checked": row["last_checked"],
+        "last_error": row["last_error"], "created_at": row["created_at"],
     }
 
 
@@ -119,8 +113,7 @@ def create_source(payload: SourceCreate) -> dict:
         payload.check_protocol_matches_url()
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    source_id = str(uuid.uuid4())
-    created_at = utc_now()
+    source_id, created_at = str(uuid.uuid4()), utc_now()
     with get_connection() as connection:
         connection.execute(
             """INSERT INTO video_sources
@@ -129,7 +122,6 @@ def create_source(payload: SourceCreate) -> dict:
             (source_id, payload.name, payload.protocol, payload.url,
              int(payload.enabled), created_at),
         )
-        connection.commit()
     return serialize(find_source(source_id))
 
 
@@ -142,14 +134,10 @@ def update_source(source_id: str, payload: SourceUpdate) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     with get_connection() as connection:
         connection.execute(
-            """UPDATE video_sources
-               SET name = ?, protocol = ?, url = ?, enabled = ?,
-                   status = 'unknown', last_checked = NULL, last_error = NULL
-               WHERE id = ?""",
-            (payload.name, payload.protocol, payload.url,
-             int(payload.enabled), source_id),
+            """UPDATE video_sources SET name=?, protocol=?, url=?, enabled=?,
+               status='unknown', last_checked=NULL, last_error=NULL WHERE id=?""",
+            (payload.name, payload.protocol, payload.url, int(payload.enabled), source_id),
         )
-        connection.commit()
     return serialize(find_source(source_id))
 
 
@@ -158,8 +146,26 @@ def delete_source(source_id: str) -> dict:
     find_source(source_id)
     with get_connection() as connection:
         connection.execute("DELETE FROM video_sources WHERE id = ?", (source_id,))
-        connection.commit()
+        connection.execute(
+            "DELETE FROM source_health_history WHERE source_id = ?", (source_id,)
+        )
     return {"deleted": True, "id": source_id}
+
+
+@router.get("/sources/{source_id}/history", tags=["video sources"])
+def source_history(source_id: str, limit: int = Query(default=30, ge=1, le=200)) -> dict:
+    find_source(source_id)
+    with get_connection() as connection:
+        rows = connection.execute(
+            """SELECT status, checked_at, error, streams_json
+               FROM source_health_history WHERE source_id=?
+               ORDER BY checked_at DESC LIMIT ?""", (source_id, limit)
+        ).fetchall()
+    return {"items": [
+        {"status": row["status"], "checked_at": row["checked_at"],
+         "error": row["error"], "streams": json.loads(row["streams_json"])}
+        for row in rows
+    ]}
 
 
 @router.post("/sources/{source_id}/probe", tags=["video sources"])
@@ -167,13 +173,14 @@ def probe_source(source_id: str) -> dict:
     row = find_source(source_id)
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
-        result_status = "tool_missing"
-        error = "服务器未安装 FFmpeg/ffprobe，无法进行真实连通性检测"
-        details = []
+        result_status, error, details = (
+            "tool_missing", "服务器未安装 FFmpeg/ffprobe，无法进行真实连通性检测", []
+        )
     else:
         command = [
             ffprobe, "-v", "error", "-rw_timeout", "6000000",
-            "-show_entries", "stream=codec_type,codec_name,width,height,r_frame_rate",
+            "-show_entries",
+            "stream=codec_type,codec_name,width,height,r_frame_rate,bit_rate",
             "-of", "json", row["url"],
         ]
         try:
@@ -183,30 +190,38 @@ def probe_source(source_id: str) -> dict:
             if completed.returncode == 0:
                 parsed = json.loads(completed.stdout or "{}")
                 details = parsed.get("streams", [])
-                if details:
-                    result_status, error = "online", None
-                else:
-                    result_status, error = "offline", "已连接，但未检测到有效媒体流"
+                result_status, error = (
+                    ("online", None) if details
+                    else ("offline", "已连接，但未检测到有效媒体流")
+                )
             else:
-                result_status, error, details = "offline", "连接失败：请检查地址、网络、防火墙和鉴权", []
+                result_status, error, details = (
+                    "offline", "连接失败：请检查地址、网络、防火墙和鉴权", []
+                )
         except subprocess.TimeoutExpired:
-            result_status, error, details = "offline", "连接超时：请检查摄像机网络和推流状态", []
+            result_status, error, details = (
+                "offline", "连接超时：请检查摄像机网络和推流状态", []
+            )
         except (OSError, json.JSONDecodeError):
-            result_status, error, details = "offline", "检测失败：请检查 FFmpeg 安装及视频源配置", []
+            result_status, error, details = (
+                "offline", "检测失败：请检查 FFmpeg 安装及视频源配置", []
+            )
 
     checked_at = utc_now()
     with get_connection() as connection:
         connection.execute(
-            "UPDATE video_sources SET status = ?, last_checked = ?, last_error = ? WHERE id = ?",
-            (result_status, checked_at, error, source_id),
+            """UPDATE video_sources SET status=?, last_checked=?, last_error=?
+               WHERE id=?""", (result_status, checked_at, error, source_id)
         )
-        connection.commit()
-    updated = find_source(source_id)
-    response = serialize(updated)
+        connection.execute(
+            """INSERT INTO source_health_history
+               (source_id, status, checked_at, error, streams_json)
+               VALUES (?, ?, ?, ?, ?)""",
+            (source_id, result_status, checked_at, error, json.dumps(details)),
+        )
+    response = serialize(find_source(source_id))
     response["probe"] = {
-        "status": result_status,
-        "checked_at": checked_at,
-        "error": error,
-        "streams": details,
+        "status": result_status, "checked_at": checked_at,
+        "error": error, "streams": details,
     }
     return response
