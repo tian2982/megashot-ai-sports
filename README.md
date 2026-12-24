@@ -41,7 +41,7 @@ uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 
 ### 4. 打开控制台
 
-双击打开 `frontend/index.html`。也可以访问 API 文档：
+启动服务后，直接访问 http://127.0.0.1:8000/dashboard/。控制台由 FastAPI 同源提供，无需单独启动静态网页服务。API 文档：
 
 - API 文档：http://127.0.0.1:8000/docs
 - 健康检查：http://127.0.0.1:8000/api/v1/health
