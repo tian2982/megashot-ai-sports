@@ -9,26 +9,48 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#"><span class="brand-mark">M</span><span>MEGASHOT <small>AI SPORTS</small></span></a>
-    <span class="environment">研发预览版</span>
+    <span class="environment">研发预览版 · Phase 1</span>
   </header>
   <main class="container">
     <section class="hero">
-      <div><p class="eyebrow">INTELLIGENT SPORTS PRODUCTION</p><h1>AI 体育直播控制中心</h1><p class="subtitle">统一管理视频源、AI 跟踪、自动导播与赛事制作流程。</p></div>
+      <div><p class="eyebrow">INTELLIGENT SPORTS PRODUCTION</p><h1>AI 体育直播控制中心</h1><p class="subtitle">从摄像机接入开始，逐步构建 MEGASHOT AI 体育制作平台。</p></div>
       <div class="hero-status"><span class="pulse"></span><span id="api-status">正在检查 API…</span></div>
     </section>
+
     <section class="metrics">
-      <article class="metric"><span>▣</span><p>视频源</p><strong>待接入</strong><small>RTSP · RTMP · NDI</small></article>
+      <article class="metric"><span>▣</span><p>已登记视频源</p><strong id="source-total">—</strong><small>RTSP / RTMP</small></article>
+      <article class="metric"><span>●</span><p>在线视频源</p><strong id="source-online">—</strong><small>最近一次检测结果</small></article>
       <article class="metric"><span>◎</span><p>AI 跟踪</p><strong>待开发</strong><small>运动员检测与跟踪</small></article>
-      <article class="metric"><span>◫</span><p>自动导播</p><strong>待开发</strong><small>镜头决策与切换</small></article>
-      <article class="metric"><span>↻</span><p>回放制作</p><strong>规划中</strong><small>vMix 联动与慢动作</small></article>
+      <article class="metric"><span>↻</span><p>制作与回放</p><strong>规划中</strong><small>vMix 联动与慢动作</small></article>
     </section>
-    <section class="panel">
-      <div class="panel-heading"><div><p class="eyebrow">SYSTEM OVERVIEW</p><h2>平台模块</h2></div><span class="tag">PHASE 0</span></div>
+
+    <section class="panel source-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">VIDEO INPUTS</p><h2>摄像机 / 视频源管理</h2><p class="panel-desc">添加 RTSP 或 RTMP 地址，保存后可手动检测连通性。</p></div>
+        <button class="button secondary" id="refresh-btn" type="button">刷新列表</button>
+      </div>
+      <form id="source-form" class="source-form">
+        <label>视频源名称<input id="source-name" name="name" placeholder="例如：主全景机位 01" maxlength="80" required></label>
+        <label>协议<select id="source-protocol" name="protocol"><option value="rtsp">RTSP</option><option value="rtsps">RTSPS</option><option value="rtmp">RTMP</option><option value="rtmps">RTMPS</option></select></label>
+        <label class="url-field">视频流地址<input id="source-url" name="url" placeholder="rtsp://摄像机IP:554/stream 或 rtmp://服务器/live/流名" required></label>
+        <button class="button primary" type="submit" id="save-btn">添加视频源</button>
+      </form>
+      <p class="security-note">安全提示：视频流账号、密码和鉴权参数只保存在运行本机的 SQLite 数据库中；列表不会回显凭据。请勿把真实地址或密码提交到公开仓库。</p>
+      <div id="notice" class="notice" role="status"></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>名称</th><th>协议</th><th>地址（脱敏）</th><th>状态</th><th>最近检测</th><th>操作</th></tr></thead>
+          <tbody id="source-rows"><tr><td colspan="6" class="empty">正在加载视频源…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel roadmap-panel">
+      <div class="panel-heading"><div><p class="eyebrow">NEXT MODULES</p><h2>后续平台模块</h2></div><span class="tag">IN DEVELOPMENT</span></div>
       <div class="module-list">
-        <div><span class="num">01</span><div><b>视频接入管理</b><p>统一登记摄像机地址、协议、通道与在线状态。</p></div><span class="state">待开发</span></div>
         <div><span class="num">02</span><div><b>AI 运动员跟踪</b><p>目标检测、轨迹维护与跟踪质量评估。</p></div><span class="state">待开发</span></div>
         <div><span class="num">03</span><div><b>自动导播</b><p>根据运动状态和镜头规则生成切换建议。</p></div><span class="state">待开发</span></div>
-        <div><span class="num">04</span><div><b>制作与回放联动</b><p>规划 vMix 控制、字幕、回放与远程协作接口。</p></div><span class="state">规划中</span></div>
+        <div><span class="num">04</span><div><b>制作与回放联动</b><p>vMix 控制、字幕、回放与远程协作接口。</p></div><span class="state">规划中</span></div>
       </div>
     </section>
     <footer>MEGASHOT AI Sports · R&amp;D Foundation</footer>
