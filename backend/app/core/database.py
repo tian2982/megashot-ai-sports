@@ -39,3 +39,20 @@ def init_db() -> None:
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS source_health_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                source_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                checked_at TEXT NOT NULL,
+                error TEXT,
+                streams_json TEXT NOT NULL DEFAULT '[]',
+                FOREIGN KEY(source_id) REFERENCES video_sources(id) ON DELETE CASCADE
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_health_source_time "
+            "ON source_health_history(source_id, checked_at DESC)"
+        )
