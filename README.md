@@ -2,7 +2,7 @@
 
 MEGASHOT AI 体育直播与制作平台研发仓库。采用**先跑通基础平台，再逐步接入真实摄像机、AI 跟踪与 vMix**的路线。
 
-## 当前版本：Phase 2 视频源稳定性监控
+## 当前版本：Phase 3 浏览器画面监看（首版）
 
 - Web 控制台：摄像机视频源添加、列表、删除、立即检测和检测历史。
 - Python API：FastAPI 接口与健康检查。
@@ -12,7 +12,7 @@ MEGASHOT AI 体育直播与制作平台研发仓库。采用**先跑通基础平
 - 并发保护：自动巡检最多同时检测 4 路，避免大量摄像机同时占满本机资源。
 - 历史记录：保存每次检测的状态、时间、错误摘要和媒体流基础信息。
 - 连接检测：调用系统 FFmpeg 的 `ffprobe`；未安装时会明确提示。
-- 凭据保护：API 列表只返回脱敏地址，不回显用户名、密码、流密钥或 URL 查询参数。
+- 凭据保护：API 列表只返回脱敏地址，不回显用户名、密码、流密钥或 URL 查询参数。\n- 网页画面监看：本机 FFmpeg 将单路 RTSP / RTMP 转为 HLS，浏览器可查看画面；首版用于监看，通常有数秒延迟。
 
 ## Windows 10 启动
 
@@ -24,7 +24,7 @@ py -m venv .venv
 py -m pip install -r requirements.txt
 ```
 
-确保 `ffprobe.exe` 已加入 Windows PATH，并执行 `ffprobe -version` 验证。没有 ffprobe 时，视频源仍可登记，但真实连通性检测不可用。
+确保 `ffmpeg.exe` 和 `ffprobe.exe` 均已加入 Windows PATH，并分别执行 `ffmpeg -version`、`ffprobe -version` 验证。没有 ffprobe 时，视频源仍可登记，但真实连通性检测不可用；没有 ffmpeg 时，网页画面监看不可用。
 
 启动：
 
