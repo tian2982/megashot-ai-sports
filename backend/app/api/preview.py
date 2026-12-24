@@ -102,7 +102,7 @@ def preview_playlist(source_id: str):
     )
 
 
-@router.get("/sources/{source_id}/preview/segments/{filename}", tags=["video preview"])
+@router.get("/sources/{source_id}/preview/{filename}", tags=["video preview"])
 def preview_segment(source_id: str, filename: str):
     if not filename.endswith(".ts") or "/" in filename or "\\\\" in filename:
         raise HTTPException(status_code=400, detail="无效的视频分片名称")
